@@ -74,9 +74,9 @@ $color-game-title-shadow: #855575;
     background: $color-game-bg;
 
     .game-canvas-left {
-        width: 40%;
+        width: 55%;
         height: 100%;
-        background: $color-game-bg,
+        background: $color-game-bg;
     }
 
     .game-canvas-right {
@@ -88,7 +88,7 @@ $color-game-title-shadow: #855575;
 
         .score-label {
             display: flex;
-            gap: 50px;
+            gap: 40px;
             justify-content: center;
 
             .score-item {
@@ -99,8 +99,40 @@ $color-game-title-shadow: #855575;
 
                 h2 {
                     color: white;
+                    font-size: 18px;
                 }
             }
+        }
+
+        .stats-label {
+            color: white;
+            text-align: center;
+
+            .stats-item {
+                display: flex;
+                gap: 20px;
+                justify-content: center;
+                font-size: 14px;
+                margin-bottom: 8px;
+
+                span {
+                    background: rgba(255, 255, 255, 0.1);
+                    padding: 4px 12px;
+                    border-radius: 6px;
+                }
+            }
+
+            .combo-display {
+                color: #ff6b6b;
+                font-size: 16px;
+                font-weight: bold;
+                animation: pulse 0.5s ease-in-out;
+            }
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
         }
 
         .instructions-label {
@@ -205,20 +237,77 @@ $color-game-title-shadow: #855575;
     }
 }
 
-.game-over-container {
+.game-over-container,
+.pause-menu-container {
     position: absolute;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
     z-index: 11;
-    background: rgba(0, 0, 0, 0.8);
+    background: rgba(0, 0, 0, 0.9);
     padding: 40px;
-    border-radius: 10px;
+    border-radius: 15px;
     text-align: center;
+    min-width: 300px;
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(10px);
 
     h1 {
         color: $color-game-title;
-        font-size: 3em;
+        font-size: 2.5em;
+        margin-bottom: 20px;
+    }
+
+    .game-stats-summary,
+    .pause-stats {
+        color: white;
+        margin: 20px 0;
+
+        p {
+            margin: 10px 0;
+            font-size: 16px;
+
+            strong {
+                color: $color-game-title;
+                font-size: 18px;
+            }
+        }
+    }
+
+    .restart-button,
+    .resume-button,
+    .quit-button {
+        display: block;
+        width: 200px;
+        margin: 10px auto;
+        padding: 12px 24px;
+        font-size: 16px;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        font-family: Georgia, serif;
+    }
+
+    .restart-button,
+    .resume-button {
+        background: linear-gradient(135deg, #77c899, #27ae60);
+        color: white;
+
+        &:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 15px rgba(119, 200, 153, 0.4);
+        }
+    }
+
+    .quit-button {
+        background: linear-gradient(135deg, #d77469, #c0392b);
+        color: white;
+
+        &:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 15px rgba(215, 116, 105, 0.4);
+        }
     }
 }
 

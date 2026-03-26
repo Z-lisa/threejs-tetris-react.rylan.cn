@@ -151,6 +151,58 @@ export const TetriminoGroup: React.FC<TetriminoProps> = React.memo(({ type, posi
 });
 
 /**
+ * 幽灵方块（阴影提示）
+ */
+export const GhostTetrimino: React.FC<{
+  position: ThreePosition;
+  blocks: Block[];
+  grid: (string | null)[][][];
+}> = React.memo(({ position, blocks, grid }) => {
+  // 计算幽灵方块的位置（落到最底部）
+  const [x, , z] = position;
+  let ghostY = position[1];
+  
+  // 向下查找直到碰撞
+  while (true) {
+    const newY = ghostY - 1;
+    const predictedBlocks = blocks.map(block => ({
+      x: block.x + x,
+      y: block.y + newY,
+      z: block.z + z
+    }));
+    
+    // 检查是否碰撞
+    let collision = false;
+    for (const block of predictedBlocks) {
+      const bx = Math.floor(block.x);
+      const by = Math.floor(block.y);
+      const bz = Math.floor(block.z);
+      
+      if (by < 0 || bx < 0 || bx >= 6 || bz < 0 || bz >= 6 || grid[bx][bz][by] !== null) {
+        collision = true;
+        break;
+      }
+    }
+    
+    if (collision) break;
+    ghostY = newY;
+  }
+  
+  // 如果幽灵位置与当前位置相同，不显示
+  if (ghostY === position[1]) return null;
+  
+  return (
+    <group position={[x, ghostY, z]}>
+      {blocks.map((block, index) => (
+        <Box key={index} position={[block.x, block.y, block.z]} args={[1, 1, 1]}>
+          <meshBasicMaterial color="white" transparent opacity={0.15} />
+        </Box>
+      ))}
+    </group>
+  );
+});
+
+/**
  * 已经下落的方块集合
  */
 export const TetriminoPile: React.FC<{ grid: (string | null)[][][] }> = React.memo(({ grid }) => {

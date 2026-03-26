@@ -4,11 +4,12 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { Html, OrbitControls } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
 
-import { CameraDirectionUpdater, ControlButton, MiniAxes, MobileControlGroup, ThreeSidedGrid } from '@/components';
-import { Block, TetriminoGroup, TetriminoPile, TETRIMINOS, type TetriminoType } from '@/components/Tetrimino';
+import { CameraDirectionUpdater, ControlButton, MobileControlGroup, ThreeSidedGrid } from '@/components';
+import { Block, TetriminoGroup, TetriminoPile, GhostTetrimino, TETRIMINOS, type TetriminoType } from '@/components/Tetrimino';
 
-import { HIGH_SCORE_KEY, type ThreePosition } from '@/libs/common';
+import { HIGH_SCORE_KEY, type ThreePosition, calculateLevel, calculateFallSpeed, LEVEL_CONFIG } from '@/libs/common';
 import { applyRandomRotation, getRandomPosition, getRandomTetrimino } from '@/libs/generator';
+import { audioManager } from '@/libs/audio';
 
 const Tetris: React.FC = () => {
     const [currType, setCurrType] = useState<TetriminoType | null>(null);
@@ -24,6 +25,13 @@ const Tetris: React.FC = () => {
     const [isPaused, setIsPaused] = useState(false);
     const [gameStarted, setGameStarted] = useState(false);
     const [gameOver, setGameOver] = useState(false);
+
+    // 游戏统计
+    const [level, setLevel] = useState(1);
+    const [linesCleared, setLinesCleared] = useState(0);
+    const [gameTime, setGameTime] = useState(0);
+    const [combo, setCombo] = useState(0);
+    const [lastClearTime, setLastClearTime] = useState(0);
 
     const [cameraDirection, setCameraDirection] = useState(new Vector3());
     const [gridState, setGridState] = useState<(string | null)[][][]>(() => {
@@ -41,6 +49,7 @@ const Tetris: React.FC = () => {
 
     const controlsRef = useRef<OrbitControlsImpl | null>(null);
     const fallIntervalRef = useRef<number | undefined>();
+    const gameTimeRef = useRef<number | undefined>();
 
     // 初始化新方块
     const generateNewTetrimino = () => {
@@ -58,6 +67,9 @@ const Tetris: React.FC = () => {
 
     // 开始游戏
     const startGame = () => {
+        // 初始化音频（需要用户交互）
+        audioManager.init();
+        
         setGameStarted(true);
         const newType = getRandomTetrimino();
         const newBlocks = applyRandomRotation(TETRIMINOS[newType].blocks);
@@ -67,6 +79,21 @@ const Tetris: React.FC = () => {
         setPosition(newPosition);
         setNextType(getRandomTetrimino());
         setIsPaused(false);
+        
+        // 初始化统计
+        setLevel(1);
+        setLinesCleared(0);
+        setGameTime(0);
+        setCombo(0);
+        setLastClearTime(0);
+        
+        // 启动游戏时间计时器
+        if (gameTimeRef.current) {
+            clearInterval(gameTimeRef.current);
+        }
+        gameTimeRef.current = setInterval(() => {
+            setGameTime(prev => prev + 1);
+        }, 1000) as unknown as number;
     };
 
     // 结束游戏
@@ -88,8 +115,19 @@ const Tetris: React.FC = () => {
         setIsPaused(false);
         setGameStarted(false);
         setGameOver(false);
+        
+        // 重置统计
+        setLevel(1);
+        setLinesCleared(0);
+        setGameTime(0);
+        setCombo(0);
+        setLastClearTime(0);
+        
         if (fallIntervalRef.current) {
             clearInterval(fallIntervalRef.current);
+        }
+        if (gameTimeRef.current) {
+            clearInterval(gameTimeRef.current);
         }
     };
 
@@ -112,6 +150,8 @@ const Tetris: React.FC = () => {
         if (fallIntervalRef.current) {
             clearInterval(fallIntervalRef.current);
         }
+        const currentLevel = calculateLevel(score);
+        const fallSpeed = calculateFallSpeed(currentLevel);
         fallIntervalRef.current = setInterval(() => {
             const [x, y, z] = position;
             const newY = y - 1;
@@ -122,7 +162,7 @@ const Tetris: React.FC = () => {
                 addBlockToGrid(blocks.map(block => ({ x: block.x + x, y: block.y + y, z: block.z + z })), TETRIMINOS[currType].color);
                 generateNewTetrimino();
             }
-        }, 1000) as unknown as number;
+        }, fallSpeed) as unknown as number;
     };
 
     // 限制方块运动边界
@@ -163,6 +203,10 @@ const Tetris: React.FC = () => {
             for (let z = 0; z < 6; z++) {
                 if (newGridState[x][z][11] !== null) {
                     setGameOver(true);
+                    audioManager.playSound('gameover');
+                    if (gameTimeRef.current) {
+                        clearInterval(gameTimeRef.current);
+                    }
                     break;
                 }
             }
@@ -174,6 +218,8 @@ const Tetris: React.FC = () => {
         if (isPaused || !position || !blocks) return;
         let [x, y, z] = position;
         let newBlocks = blocks;
+        let moved = false;
+        let rotated = false;
         const azimuthAngle = controlsRef.current?.getAzimuthalAngle() || 0;
         switch (e.key.toUpperCase()) {
             case 'W':
@@ -182,6 +228,7 @@ const Tetris: React.FC = () => {
                 } else {
                     x -= 1;
                 }
+                moved = true;
                 break;
             case 'S':
                 if (azimuthAngle >= 0 && azimuthAngle < Math.PI / 4) {
@@ -189,6 +236,7 @@ const Tetris: React.FC = () => {
                 } else {
                     x += 1;
                 }
+                moved = true;
                 break;
             case 'A':
                 if (azimuthAngle >= 0 && azimuthAngle < Math.PI / 4) {
@@ -196,6 +244,7 @@ const Tetris: React.FC = () => {
                 } else {
                     z += 1;
                 }
+                moved = true;
                 break;
             case 'D':
                 if (azimuthAngle >= 0 && azimuthAngle < Math.PI / 4) {
@@ -203,27 +252,40 @@ const Tetris: React.FC = () => {
                 } else {
                     z -= 1;
                 }
+                moved = true;
                 break;
             case 'Q':
                 newBlocks = blocks.map(block => ({ x: block.x, y: block.z, z: -block.y }));
+                rotated = true;
                 break;
             case 'E':
                 newBlocks = blocks.map(block => ({ x: -block.z, y: block.y, z: block.x }));
+                rotated = true;
                 break;
             case 'R':
                 newBlocks = blocks.map(block => ({ x: block.y, y: -block.x, z: block.z }));
+                rotated = true;
                 break;
             case ' ':
+                audioManager.playSound('drop');
                 hardDrop();
                 return;
             default:
                 break;
         }
+        
         const newBlocksPosition = newBlocks.map(block => ({ x: block.x + x, y: block.y + y, z: block.z + z }));
         if (isValidPosition(newBlocksPosition)) {
             setPosition([x, y, z]);
             setBlocks(newBlocks);
             startFall();
+            
+            // 播放音效
+            if (moved) {
+                audioManager.playSound('move');
+            } else if (rotated) {
+                audioManager.playSound('rotate');
+            }
         }
     };
 
@@ -271,7 +333,37 @@ const Tetris: React.FC = () => {
             }
         }
         setGridState(newGridState);
-        setScore(prevScore => prevScore + 10);
+        
+        // 更新行数统计
+        setLinesCleared(prev => prev + 1);
+        
+        // 计算连击
+        const now = Date.now();
+        let newCombo = 1;
+        if (now - lastClearTime < 5000) { // 5秒内消除算连击
+            newCombo = combo + 1;
+        }
+        setCombo(newCombo);
+        setLastClearTime(now);
+        
+        // 基础分数 + 连击奖励
+        const baseScore = 10;
+        const comboBonus = newCombo > 1 ? (newCombo - 1) * 5 : 0;
+        setScore(prevScore => prevScore + baseScore + comboBonus);
+        
+        // 检查等级提升
+        const newLevel = calculateLevel(score + baseScore + comboBonus);
+        if (newLevel > level) {
+            setLevel(newLevel);
+            audioManager.playSound('levelup');
+        }
+        
+        // 播放音效
+        if (newCombo > 1) {
+            audioManager.playSound('combo');
+        } else {
+            audioManager.playSound('clear');
+        }
     };
 
     useEffect(() => {
@@ -331,6 +423,32 @@ const Tetris: React.FC = () => {
                 {gameOver && (
                     <div className="game-over-container">
                         <h1>Game Over</h1>
+                        <div className="game-stats-summary">
+                            <p>Final Score: <strong>{score}</strong></p>
+                            <p>Level Reached: <strong>{level}</strong></p>
+                            <p>Lines Cleared: <strong>{linesCleared}</strong></p>
+                            <p>Time: <strong>{Math.floor(gameTime / 60)}:{(gameTime % 60).toString().padStart(2, '0')}</strong></p>
+                        </div>
+                        <button className="restart-button" onClick={resetGame}>
+                            Play Again
+                        </button>
+                    </div>
+                )}
+                
+                {isPaused && gameStarted && !gameOver && (
+                    <div className="pause-menu-container">
+                        <h1>Paused</h1>
+                        <div className="pause-stats">
+                            <p>Score: {score}</p>
+                            <p>Level: {level}</p>
+                            <p>Lines: {linesCleared}</p>
+                        </div>
+                        <button className="resume-button" onClick={togglePause}>
+                            Resume
+                        </button>
+                        <button className="quit-button" onClick={handleGameEnd}>
+                            Quit Game
+                        </button>
                     </div>
                 )}
 
@@ -351,7 +469,10 @@ const Tetris: React.FC = () => {
 
                         <ThreeSidedGrid />
                         {currType && position && blocks && (
-                            <TetriminoGroup position={position} type={currType} blocks={blocks} />
+                            <>
+                                <GhostTetrimino position={position} blocks={blocks} grid={gridState} />
+                                <TetriminoGroup position={position} type={currType} blocks={blocks} />
+                            </>
                         )}
                         <TetriminoPile grid={gridState} />
                     </Canvas>
@@ -363,10 +484,14 @@ const Tetris: React.FC = () => {
                         <ambientLight />
 
                         {gameStarted &&
-                            <Html position={[-0.75, 1.6, 0]} className="score-label">
+                            <Html position={[-0.75, 1.8, 0]} className="score-label">
                                 <div className="score-item">
                                     <h2>Score</h2>
                                     <h2>{score}</h2>
+                                </div>
+                                <div className="score-item">
+                                    <h2>Level</h2>
+                                    <h2>{level}</h2>
                                 </div>
                                 {highScore > 0 && (
                                     <div className="score-item">
@@ -376,6 +501,20 @@ const Tetris: React.FC = () => {
                                 )}
                             </Html>
                         }
+
+                        {gameStarted && (
+                            <Html position={[-0.75, 1.3, 0]} className="stats-label">
+                                <div className="stats-item">
+                                    <span>Lines: {linesCleared}</span>
+                                    <span>Time: {Math.floor(gameTime / 60)}:{(gameTime % 60).toString().padStart(2, '0')}</span>
+                                </div>
+                                {combo > 1 && (
+                                    <div className="combo-display">
+                                        🔥 Combo x{combo}!
+                                    </div>
+                                )}
+                            </Html>
+                        )}
 
                         {nextType && (
                             <>
@@ -391,7 +530,7 @@ const Tetris: React.FC = () => {
                             </>
                         )}
 
-                        <Html position={[-0.85, 0.2, 0]} className='instructions-label'>
+                        <Html position={[-0.85, -0.5, 0]} className='instructions-label'>
                             <div>
                                 <h3>How to Play</h3>
                                 <ul>
@@ -409,7 +548,7 @@ const Tetris: React.FC = () => {
                             </div>
                         </Html>
 
-                        <MiniAxes position={[1.5, -2.5, 0]} direction={cameraDirection}/>
+                        {/* <MiniAxes position={[1.5, -2.5, 0]} direction={cameraDirection}/> */}
                     </Canvas>
                 </div>
 
