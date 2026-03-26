@@ -46,32 +46,26 @@ const Tetris: React.FC = () => {
     const generateNewTetrimino = () => {
         if (gameOver || !nextType) return;
 
-        setCurrType(nextType); // 使用预测的方块作为当前方块
-
+        setCurrType(nextType);
         const newBlocks = applyRandomRotation(TETRIMINOS[nextType].blocks);
         const newPosition = getRandomPosition(newBlocks);
-
         setBlocks(newBlocks);
         setPosition(newPosition);
         startFall();
-
-        const newNextType = getRandomTetrimino(); // 预测下一个方块
+        const newNextType = getRandomTetrimino();
         setNextType(newNextType);
     };
 
     // 开始游戏
     const startGame = () => {
         setGameStarted(true);
-
         const newType = getRandomTetrimino();
         const newBlocks = applyRandomRotation(TETRIMINOS[newType].blocks);
         const newPosition = getRandomPosition(newBlocks);
-
         setCurrType(newType);
         setBlocks(newBlocks);
         setPosition(newPosition);
         setNextType(getRandomTetrimino());
-
         setIsPaused(false);
     };
 
@@ -82,8 +76,6 @@ const Tetris: React.FC = () => {
         setPosition(null);
         setNextType(null);
         setScore(0);
-
-        // 清空已落下的方块
         setGridState(prevState => {
             const newState = [...prevState];
             for (let i = 0; i < 6; i++) {
@@ -93,12 +85,9 @@ const Tetris: React.FC = () => {
             }
             return newState;
         });
-
         setIsPaused(false);
         setGameStarted(false);
         setGameOver(false);
-
-        // 停止方块下落
         if (fallIntervalRef.current) {
             clearInterval(fallIntervalRef.current);
         }
@@ -120,20 +109,17 @@ const Tetris: React.FC = () => {
     // 方块开始下落
     const startFall = () => {
         if (!position || !blocks || !currType || isPaused || gameOver) return;
-
         if (fallIntervalRef.current) {
             clearInterval(fallIntervalRef.current);
         }
-
         fallIntervalRef.current = setInterval(() => {
             const [x, y, z] = position;
-            const newY = y - 1;  // 预测的新位置
+            const newY = y - 1;
             const predictedBlocksPosition = blocks.map(block => ({ x: block.x + x, y: block.y + newY, z: block.z + z }));
-
             if (isValidPosition(predictedBlocksPosition)) {
-                setPosition([x, newY, z]);  // 如果预测的新位置有效，再更新
+                setPosition([x, newY, z]);
             } else {
-                addBlockToGrid(blocks.map(block => ({ x: block.x + x, y: block.y + y, z: block.z + z })), TETRIMINOS[currType].color); // 使用当前位置
+                addBlockToGrid(blocks.map(block => ({ x: block.x + x, y: block.y + y, z: block.z + z })), TETRIMINOS[currType].color);
                 generateNewTetrimino();
             }
         }, 1000) as unknown as number;
@@ -145,7 +131,6 @@ const Tetris: React.FC = () => {
             x = Math.floor(x);
             y = Math.floor(y);
             z = Math.floor(z);
-
             if (
                 x < 0 || x >= 6 ||
                 z < 0 || z >= 6 ||
@@ -155,14 +140,12 @@ const Tetris: React.FC = () => {
                 return false;
             }
         }
-
         return true;
     };
 
     // 添加当前方块到已下落的方块集合
     const addBlockToGrid = (blocksPosition: Block[], color: string) => {
         const newGridState = [...gridState];
-
         for (const block of blocksPosition) {
             const x = Math.floor(block.x);
             const y = Math.floor(block.y);
@@ -170,16 +153,12 @@ const Tetris: React.FC = () => {
             newGridState[x][z][y] = color;
         }
         setGridState(newGridState);
-
-        setScore(prevScore => prevScore + 2);  // 成功下降就 +2
-
+        setScore(prevScore => prevScore + 2);
         for (let y = 0; y < 12; y++) {
             if (isRowFull(y)) {
                 clearRow(y);
             }
         }
-
-        // 检查顶层是否已满
         for (let x = 0; x < 6; x++) {
             for (let z = 0; z < 6; z++) {
                 if (newGridState[x][z][11] !== null) {
@@ -193,11 +172,9 @@ const Tetris: React.FC = () => {
     // 操控位置移动
     const handleKeyDown = (e: KeyboardEvent) => {
         if (isPaused || !position || !blocks) return;
-
         let [x, y, z] = position;
         let newBlocks = blocks;
         const azimuthAngle = controlsRef.current?.getAzimuthalAngle() || 0;
-
         switch (e.key.toUpperCase()) {
             case 'W':
                 if (azimuthAngle >= 0 && azimuthAngle < Math.PI / 4) {
@@ -227,15 +204,12 @@ const Tetris: React.FC = () => {
                     z -= 1;
                 }
                 break;
-            // 沿x轴旋转
             case 'Q':
                 newBlocks = blocks.map(block => ({ x: block.x, y: block.z, z: -block.y }));
                 break;
-            // 沿y轴旋转
             case 'E':
                 newBlocks = blocks.map(block => ({ x: -block.z, y: block.y, z: block.x }));
                 break;
-            //沿z轴旋转
             case 'R':
                 newBlocks = blocks.map(block => ({ x: block.y, y: -block.x, z: block.z }));
                 break;
@@ -245,7 +219,6 @@ const Tetris: React.FC = () => {
             default:
                 break;
         }
-
         const newBlocksPosition = newBlocks.map(block => ({ x: block.x + x, y: block.y + y, z: block.z + z }));
         if (isValidPosition(newBlocksPosition)) {
             setPosition([x, y, z]);
@@ -254,10 +227,9 @@ const Tetris: React.FC = () => {
         }
     };
 
-    // 硬降落（直接到达底部）
+    // 硬降落
     const hardDrop = () => {
         if (gameOver || !position || !blocks || !currType) return;
-
         let [x, y, z] = position;
         while (true) {
             const newY = y - 1;
@@ -267,7 +239,6 @@ const Tetris: React.FC = () => {
             }
             y = newY;
         }
-
         addBlockToGrid(blocks.map(block => ({ x: block.x + x, y: block.y + y, z: block.z + z })), TETRIMINOS[currType].color);
         generateNewTetrimino();
     };
@@ -309,7 +280,6 @@ const Tetris: React.FC = () => {
                 clearInterval(fallIntervalRef.current);
             }
         };
-
         if (gameStarted && !isPaused) {
             startFall();
             window.addEventListener('keydown', handleKeyDown);
@@ -317,7 +287,6 @@ const Tetris: React.FC = () => {
             cleanupFall();
             window.removeEventListener('keydown', handleKeyDown);
         }
-
         return () => {
             cleanupFall();
             window.removeEventListener('keydown', handleKeyDown);
@@ -335,15 +304,6 @@ const Tetris: React.FC = () => {
         <>
             {/* 页面标题 */}
             <div className="game-header">
-                <a
-                    className="github-logo"
-                    rel="noopener noreferrer"
-                    target="_blank"
-                    href="https://github.com/RylanBot/threejs-tetris-react"
-                >
-                    <img src="https://github.githubassets.com/assets/GitHub-Mark-ea2971cee799.png" />
-                </a>
-
                 <h1 className="title-3d">3D Tetris</h1>
 
                 <div className="game-buttons-container">
@@ -352,7 +312,7 @@ const Tetris: React.FC = () => {
                         shadowColor="#27ae60"
                         onClick={gameStarted ? handleGameEnd : startGame}
                     >
-                        {gameStarted ? "Quit" : "Start"}
+                        {gameStarted ? "Quit" : "Start Game"}
                     </ControlButton>
 
                     <ControlButton
@@ -431,21 +391,25 @@ const Tetris: React.FC = () => {
                             </>
                         )}
 
-                        <Html position={[-0.85, -0.25, 0]} className='instructions-label'>
-                            <ul>
-                                <li><strong>Drag:</strong> <span>Mouse</span></li>
-                                <li><strong>Rotate:</strong>
-                                    <ul>
-                                        <li><strong>X-axis:</strong> <span>Q</span></li>
-                                        <li><strong>Y-axis:</strong> <span>E</span></li>
-                                        <li><strong>Z-axis:</strong> <span>R</span></li>
-                                    </ul>
-                                </li>
-                                <li><strong>Drop:</strong> <span>Space</span></li>
-                            </ul>
+                        <Html position={[-0.85, 0.2, 0]} className='instructions-label'>
+                            <div>
+                                <h3>How to Play</h3>
+                                <ul>
+                                    <li><strong>Move:</strong> <span>W</span> <span>A</span> <span>S</span> <span>D</span></li>
+                                    <li><strong>Rotate X:</strong> <span>Q</span></li>
+                                    <li><strong>Rotate Y:</strong> <span>E</span></li>
+                                    <li><strong>Rotate Z:</strong> <span>R</span></li>
+                                    <li><strong>Hard Drop:</strong> <span>Space</span></li>
+                                    <li><strong>Camera:</strong> <span>Drag Mouse</span></li>
+                                </ul>
+                                <div className="game-tip">
+                                    <span className="tip-icon">💡</span>
+                                    <span className="tip-text">Fill a complete layer to clear it and earn <strong>+10 points</strong>!</span>
+                                </div>
+                            </div>
                         </Html>
 
-                        <MiniAxes position={[0, -2.75, 0]} direction={cameraDirection}/>
+                        <MiniAxes position={[1.5, -2.5, 0]} direction={cameraDirection}/>
                     </Canvas>
                 </div>
 
