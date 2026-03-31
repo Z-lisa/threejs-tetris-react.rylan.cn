@@ -7,7 +7,7 @@ import { Canvas } from '@react-three/fiber';
 import { CameraDirectionUpdater, ControlButton, MobileControlGroup, ThreeSidedGrid } from '@/components';
 import { Block, TetriminoGroup, TetriminoPile, GhostTetrimino, TETRIMINOS, type TetriminoType } from '@/components/Tetrimino';
 
-import { HIGH_SCORE_KEY, type ThreePosition, calculateLevel, calculateFallSpeed, LEVEL_CONFIG } from '@/libs/common';
+import { HIGH_SCORE_KEY, type ThreePosition, calculateLevel, calculateFallSpeed } from '@/libs/common';
 import { applyRandomRotation, getRandomPosition, getRandomTetrimino } from '@/libs/generator';
 import { audioManager } from '@/libs/audio';
 
@@ -33,7 +33,7 @@ const Tetris: React.FC = () => {
     const [combo, setCombo] = useState(0);
     const [lastClearTime, setLastClearTime] = useState(0);
 
-    const [cameraDirection, setCameraDirection] = useState(new Vector3());
+    const [, setCameraDirection] = useState(new Vector3());
     const [gridState, setGridState] = useState<(string | null)[][][]>(() => {
         const initialState = [];
         for (let i = 0; i < 6; i++) {

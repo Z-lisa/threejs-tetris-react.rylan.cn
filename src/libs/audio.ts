@@ -28,7 +28,7 @@ export class AudioManager {
     }
 
     // 使用 Web Audio API 生成音效
-    private createTone(frequency: number, duration: number, type: OscillatorType = 'sine'): AudioBuffer {
+    private createTone(frequency: number, duration: number, _type: OscillatorType = 'sine'): AudioBuffer {
         if (!this.audioContext) {
             this.init();
         }
